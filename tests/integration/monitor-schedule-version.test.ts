@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../packages/database/src/index.ts";
 import { createMonitor, getMonitor, updateMonitor } from "../../packages/database/src/monitors.ts";
 
@@ -102,6 +102,38 @@ describe("Monitor scheduleVersion updates", () => {
       updateMonitor(p.id, current.id, { expectedStatus: 201 }),
     ]);
     await expect(getMonitor(p.id, current.id)).resolves.toMatchObject({ expectedStatus: 201, scheduleVersion: 2 });
+  });
+
+  it("retries a stale no-op pause after a confirmed resume", async () => {
+    const p = await project("schedule-gated-stale-pause");
+    const current = await monitor(p.id);
+    await updateMonitor(p.id, current.id, { status: "PAUSED" });
+    const original = prisma.monitor.findFirst.bind(prisma.monitor);
+    let releaseRead!: () => void;
+    const readBlocked = new Promise<void>((resolve) => { releaseRead = resolve; });
+    let firstRead!: () => void;
+    const firstReadStarted = new Promise<void>((resolve) => { firstRead = resolve; });
+    let calls = 0;
+    const spy = vi.spyOn(prisma.monitor, "findFirst").mockImplementation(async (...args) => {
+      calls += 1;
+      if (calls === 1) {
+        const value = await original(...args);
+        firstRead();
+        await readBlocked;
+        return value;
+      }
+      return original(...args);
+    });
+    try {
+      const pause = updateMonitor(p.id, current.id, { status: "PAUSED" });
+      await firstReadStarted;
+      await expect(updateMonitor(p.id, current.id, { status: "ACTIVE" })).resolves.toMatchObject({ status: "ACTIVE", scheduleVersion: 3 });
+      releaseRead();
+      await expect(pause).resolves.toMatchObject({ status: "PAUSED", scheduleVersion: 4 });
+      await expect(getMonitor(p.id, current.id)).resolves.toMatchObject({ status: "PAUSED", scheduleVersion: 4 });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("keeps concurrent pause/resume transitions version-consistent", async () => {
