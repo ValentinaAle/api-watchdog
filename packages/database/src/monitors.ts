@@ -59,9 +59,7 @@ export async function updateMonitor(
       ? { ...input, scheduleVersion: { increment: 1 } }
       : input;
     const result = await prisma.monitor.updateMany({
-      where: updatesSchedule
-        ? { id: monitorId, projectId, scheduleVersion: current.scheduleVersion }
-        : { id: monitorId, projectId },
+      where: { id: monitorId, projectId, scheduleVersion: current.scheduleVersion },
       data,
     });
 
