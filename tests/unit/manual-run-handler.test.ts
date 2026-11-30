@@ -7,7 +7,8 @@ function setup(overrides: Partial<Parameters<typeof createManualRunHandlers>[0]>
   const repository = { get: vi.fn(async () => monitor) };
   const coordinator = { acquire: vi.fn(async () => ({ kind: "admitted" as const, ownerToken: "owner" })), release: vi.fn(async () => ({ kind: "released" as const })) };
   const execute = vi.fn(async () => ({ outcome: "success" as const, latencyMs: 8, statusCode: 200 }));
-  const dependencies = { repository, coordinator, execute, ...overrides };
+  const persist = vi.fn(async () => ({ kind: "created" as const, result: {} }));
+  const dependencies = { repository, coordinator, execute, persist, ...overrides };
   return { repository: dependencies.repository as typeof repository, coordinator: dependencies.coordinator as typeof coordinator, execute: dependencies.execute as typeof execute, handler: createManualRunHandlers(dependencies) };
 }
 const params = { projectId: monitor.projectId, monitorId: monitor.id };

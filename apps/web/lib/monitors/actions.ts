@@ -10,6 +10,7 @@ import {
   type MonitorParams,
   type MonitorStatus,
 } from "./http";
+import { requestMonitorReconciliation } from "./scheduling";
 
 export function createMonitorActionHandlers(options: MonitorApiOptions = {}) {
   const { repository } = createMonitorApiDependencies(options);
@@ -18,8 +19,9 @@ export function createMonitorActionHandlers(options: MonitorApiOptions = {}) {
     if (invalid) return invalid;
     try {
       const monitor = await repository.update(params.projectId, params.monitorId, { status });
-      return monitor ? apiJson({ data: serializeMonitor(monitor) })
-        : apiFailure("MONITOR_NOT_FOUND", "Monitor not found", 404);
+      if (!monitor) return apiFailure("MONITOR_NOT_FOUND", "Monitor not found", 404);
+      await requestMonitorReconciliation(monitor.id);
+      return apiJson({ data: serializeMonitor(monitor) });
     } catch (error) {
       return apiUnexpected(error);
     }

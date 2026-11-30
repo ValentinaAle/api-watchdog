@@ -1,4 +1,5 @@
 import { admitMonitorTarget, monitorCreateSchema } from "@api-watchdog/validation";
+import { requestMonitorReconciliation } from "./scheduling";
 import {
   apiFailure,
   apiJson,
@@ -51,6 +52,7 @@ export function createMonitorCollectionHandlers(options: MonitorApiOptions = {})
         method: parsed.data.method,
         status: databaseStatus(parsed.data.status),
       });
+      await requestMonitorReconciliation(monitor.id);
       return apiJson({ data: serializeMonitor(monitor) }, 201, {
         Location: `/api/projects/${params.projectId}/monitors/${monitor.id}`,
       });

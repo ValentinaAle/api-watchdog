@@ -29,3 +29,5 @@ export function createManualRunRedisConnection(redisUrl: string): Redis {
 export function createQueue(connection: ConnectionOptions) {
   return new Queue(QUEUE_NAME, { connection });
 }
+
+export * from "./scheduled.js";

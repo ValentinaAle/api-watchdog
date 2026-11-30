@@ -1,7 +1,8 @@
 import "server-only";
 
 import { createNativeHttpTransport, executeCheck, type CheckInput, type CheckResult } from "@api-watchdog/check-engine";
-import { createProductionManualRunCoordinator } from "./run-coordinator";
+import { persistCheckResult } from "@api-watchdog/database";
+import { createProductionSharedCheckCoordinator } from "@api-watchdog/queue";
 import {
   apiFailure,
   apiJson,
@@ -15,13 +16,15 @@ import {
 
 type Admission =
   | { kind: "admitted"; ownerToken: string }
-  | { kind: "in_progress" | "cooldown" | "project_capacity" | "expired" | "unavailable" };
+  | { kind: "in_progress" | "cooldown" | "project_capacity" | "scheduled_capacity" | "expired" | "unavailable" };
 type Coordinator = { acquire(identity: MonitorParams): Promise<Admission>; release(input: MonitorParams & { ownerToken: string }): Promise<unknown> };
 type Execute = (input: CheckInput, signal?: AbortSignal) => Promise<CheckResult>;
 
 export type ManualRunOptions = MonitorApiOptions & {
   coordinator?: Coordinator;
   execute?: Execute;
+  /** Internal seam for deterministic server-side persistence tests. */
+  persist?: typeof persistCheckResult;
 };
 
 const supportedMethods = new Set<MonitorRecord["method"]>(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
@@ -78,8 +81,13 @@ async function hasBody(request: Request): Promise<boolean> {
 
 export function createManualRunHandlers(options: ManualRunOptions = {}) {
   const { repository, resolver } = createMonitorApiDependencies(options);
-  const coordinator = options.coordinator ?? createProductionManualRunCoordinator();
+  const shared = createProductionSharedCheckCoordinator();
+  const coordinator = options.coordinator ?? {
+    acquire: (identity: MonitorParams) => shared.acquire(identity.projectId, identity.monitorId, "MANUAL"),
+    release: (input: MonitorParams & { ownerToken: string }) => shared.release(input.projectId, input.monitorId, "MANUAL", input.ownerToken),
+  };
   const execute: Execute = options.execute ?? ((input, signal) => executeCheck(input, { resolver, transport: createNativeHttpTransport(), signal }));
+  const persist = options.persist ?? persistCheckResult;
 
   const POST = async (request: Request, params: MonitorParams): Promise<Response> => {
     const invalid = apiPathError(params);
@@ -96,7 +104,20 @@ export function createManualRunHandlers(options: ManualRunOptions = {}) {
     const admission = await coordinator.acquire(params);
     if (admission.kind !== "admitted") return admissionFailure(admission);
     try {
+      const startedAt = new Date();
       const result = await execute({ url: monitor.url, method: monitor.method as CheckInput["method"], timeoutMs: monitor.timeoutMs, expectedStatus: monitor.expectedStatus }, request.signal);
+      const persisted = await persist({
+        monitorId: monitor.id,
+        executionId: `manual:${admission.ownerToken}`,
+        source: "MANUAL",
+        outcome: result.outcome.toUpperCase().replaceAll("-", "_") as "SUCCESS",
+        statusCode: result.statusCode ?? null,
+        latencyMs: result.latencyMs,
+        errorCode: result.outcome === "success" ? null : result.outcome.toUpperCase(),
+        startedAt,
+        finishedAt: new Date(),
+      });
+      if (persisted.kind === "monitor_missing" || persisted.kind === "conflict" || persisted.kind === "identity_conflict") return apiFailure("RUN_RESULT_PERSISTENCE_UNAVAILABLE", "Run result persistence is unavailable", 503);
       return apiJson({ data: result }, 200, noStore);
     } catch {
       return apiFailure("INTERNAL_ERROR", "An unexpected error occurred", 500);

@@ -45,6 +45,19 @@ export function getMonitor(projectId: string, monitorId: string): Promise<Monito
   return prisma.monitor.findFirst({ where: { id: monitorId, projectId } });
 }
 
+export function getMonitorById(monitorId: string): Promise<Monitor | null> {
+  return prisma.monitor.findUnique({ where: { id: monitorId } });
+}
+
+export function listActiveMonitors(cursor?: string, take = 100): Promise<Monitor[]> {
+  return prisma.monitor.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: { id: "asc" },
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    take,
+  });
+}
+
 export async function updateMonitor(
   projectId: string,
   monitorId: string,

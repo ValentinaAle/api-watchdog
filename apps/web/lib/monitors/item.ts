@@ -1,4 +1,5 @@
 import { admitMonitorTarget, monitorUpdateSchema } from "@api-watchdog/validation";
+import { requestMonitorReconciliation } from "./scheduling";
 import {
   apiFailure,
   apiJson,
@@ -49,8 +50,9 @@ export function createMonitorItemHandlers(options: MonitorApiOptions = {}) {
         ...parsed.data,
         ...(url === undefined ? {} : { url }),
       });
-      return monitor ? apiJson({ data: serializeMonitor(monitor) })
-        : apiFailure("MONITOR_NOT_FOUND", "Monitor not found", 404);
+      if (!monitor) return apiFailure("MONITOR_NOT_FOUND", "Monitor not found", 404);
+      await requestMonitorReconciliation(monitor.id);
+      return apiJson({ data: serializeMonitor(monitor) });
     } catch (error) {
       return apiUnexpected(error);
     }
@@ -60,9 +62,9 @@ export function createMonitorItemHandlers(options: MonitorApiOptions = {}) {
     const invalid = apiPathError(params);
     if (invalid) return invalid;
     try {
-      return await repository.delete(params.projectId, params.monitorId)
-        ? new Response(null, { status: 204 })
-        : apiFailure("MONITOR_NOT_FOUND", "Monitor not found", 404);
+      if (!(await repository.delete(params.projectId, params.monitorId))) return apiFailure("MONITOR_NOT_FOUND", "Monitor not found", 404);
+      await requestMonitorReconciliation(params.monitorId);
+      return new Response(null, { status: 204 });
     } catch (error) {
       return apiUnexpected(error);
     }
