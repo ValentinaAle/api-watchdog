@@ -6,6 +6,7 @@ import { Queue, Worker } from "../../packages/queue/node_modules/bullmq/dist/esm
 
 const databaseUrl = process.env.DATABASE_URL;
 const redisUrl = process.env.SCHEDULED_TEST_REDIS_URL;
+const httpSuccessUrl = process.env.SCHEDULED_HTTP_SUCCESS_URL;
 const describeDatabase = databaseUrl ? describe : describe.skip;
 let number = 0;
 const coordinator = () => ({
@@ -74,5 +75,23 @@ describeDatabase("scheduled worker persistence", () => {
     await createScheduledProcessor(admission)(job(record.id, record.scheduleVersion, "ssrf"));
     expect(await findCheckResultByExecutionId("scheduled:ssrf")).toMatchObject({ source: "SCHEDULED", outcome: "DNS_FAILURE", errorCode: "DNS_FAILURE" });
     expect(admission.release).toHaveBeenCalledTimes(1);
+  });
+
+  it.skipIf(!redisUrl || !httpSuccessUrl)("runs one real successful HTTP check through BullMQ and persists the result", async () => {
+    const project = await prisma.project.create({ data: { name: `httpbin-${++number}` } });
+    const record = await prisma.monitor.create({ data: { projectId: project.id, name: "HTTP 200", url: httpSuccessUrl!, method: "GET", intervalSeconds: 60, timeoutMs: 10_000, expectedStatus: 200, status: "ACTIVE" } });
+    const admission = coordinator(); const queueName = `scheduled-worker-http-${++number}`;
+    const connection = { host: "127.0.0.1", port: Number(new URL(redisUrl!).port) };
+    const queue = new Queue(queueName, { connection });
+    const worker = new Worker(queueName, createScheduledProcessor(admission), { connection });
+    try {
+      const queued = await queue.add("scheduled-monitor:execute", { monitorId: record.id, scheduleVersion: record.scheduleVersion });
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        const result = await findCheckResultByExecutionId(`scheduled:${queued.id}`);
+        if (result) { expect(result).toMatchObject({ source: "SCHEDULED", outcome: "SUCCESS", statusCode: 200 }); expect(result.latencyMs).toBeGreaterThanOrEqual(0); return; }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error("Scheduled HTTP result was not persisted");
+    } finally { await worker.close(true); await queue.obliterate({ force: true }); await queue.close(); }
   });
 });
