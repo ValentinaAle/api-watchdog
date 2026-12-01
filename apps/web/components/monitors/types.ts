@@ -60,6 +60,14 @@ export function manualRunApiPath(projectId: string, monitorId: string) {
   return `${monitorApiPath(projectId, monitorId)}/run`;
 }
 
+export type CheckHistoryItem = { id: string; source: "manual" | "scheduled"; outcome: ManualRunOutcome; statusCode: number | null; latencyMs: number; finishedAt: string };
+export type Uptime = { total: number; successful: number; percent: number | null };
+export type MonitorHistory = { monitorId: string; current: CheckHistoryItem | null; lastCheckedAt: string | null; uptime24h: Uptime; uptime7d: Uptime; averageLatencyMs: number | null; results: CheckHistoryItem[] };
+export type ProjectDashboardData = { monitorCount: number; activeCount: number; pausedCount: number; current: Array<{ monitorId: string; name: string; status: "ACTIVE" | "PAUSED"; result: CheckHistoryItem | null }>; uptime24h: Uptime; uptime7d: Uptime; averageLatencyMs: number | null };
+
+export function monitorHistoryApiPath(projectId: string, monitorId: string) { return `${monitorApiPath(projectId, monitorId)}/history`; }
+export function projectDashboardApiPath(projectId: string) { return `/api/projects/${encodeURIComponent(projectId)}/dashboard`; }
+
 export function parseManualRunResult(value: unknown): ManualRunResult | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const { outcome, latencyMs, statusCode, ...extra } = value as Record<string, unknown>;
