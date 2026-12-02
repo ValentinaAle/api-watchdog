@@ -6,11 +6,13 @@ COPY workers/monitor-worker/package.json workers/monitor-worker/package.json
 COPY workers/scheduler/package.json workers/scheduler/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/database/package.json packages/database/package.json
+COPY packages/check-engine/package.json packages/check-engine/package.json
 COPY packages/queue/package.json packages/queue/package.json
 COPY packages/shared/package.json packages/shared/package.json
 COPY packages/validation/package.json packages/validation/package.json
-RUN pnpm install --ignore-scripts --frozen-lockfile=false
+RUN pnpm install --ignore-scripts --frozen-lockfile
 COPY . .
+RUN pnpm --filter @api-watchdog/database generate
 ARG PACKAGE
 RUN pnpm --filter $PACKAGE build
 
@@ -23,4 +25,4 @@ COPY --from=build /workspace/packages ./packages
 USER watchdog
 ARG TARGET_DIR
 ENV TARGET_DIR=$TARGET_DIR
-CMD ["sh", "-c", "node workers/$TARGET_DIR/dist/index.js"]
+CMD ["sh", "-c", "./workers/$TARGET_DIR/node_modules/.bin/tsx workers/$TARGET_DIR/src/index.ts"]

@@ -1,4 +1,4 @@
-import { prisma } from "./index.js";
+import { prisma } from "./index.ts";
 
 export function findUserByEmail(email: string) {
   return prisma.user.findUnique({ where: { email } });

@@ -1,5 +1,5 @@
 import { Prisma, type CheckResult } from "@prisma/client";
-import { prisma } from "./index.js";
+import { prisma } from "./index.ts";
 
 export type CheckResultSource = "MANUAL" | "SCHEDULED";
 export type CheckResultOutcome = "SUCCESS" | "UNEXPECTED_STATUS" | "DNS_FAILURE" | "CONNECTION_FAILURE" | "TLS_OR_PROTOCOL_FAILURE" | "TIMEOUT" | "RESPONSE_LIMIT";

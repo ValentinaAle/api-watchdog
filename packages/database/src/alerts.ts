@@ -1,5 +1,5 @@
 import type { CheckOutcome } from "@prisma/client";
-import { prisma } from "./index.js";
+import { prisma } from "./index.ts";
 
 export type AlertTransition = Readonly<{ kind: "down" | "recovered"; email: string; monitorName: string } | { kind: "none" }>;
 

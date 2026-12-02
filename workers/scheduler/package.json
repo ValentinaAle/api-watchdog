@@ -9,10 +9,11 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@api-watchdog/database": "workspace:*",
     "@api-watchdog/queue": "workspace:*",
     "@api-watchdog/shared": "workspace:*",
     "@api-watchdog/validation": "workspace:*",
-    "@api-watchdog/database": "workspace:*",
-    "bullmq": "^5.66.0"
+    "bullmq": "^5.66.0",
+    "tsx": "^4.23.15"
   }
 }
