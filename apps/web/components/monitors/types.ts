@@ -18,7 +18,7 @@ export type ApiError = { error?: { code?: string; message?: string; issues?: Arr
 export type ManualRunOutcome = "success" | "unexpected_status" | "dns_failure" | "connection_failure" | "tls_or_protocol_failure" | "timeout" | "response_limit";
 export type ManualRunResult = { outcome: ManualRunOutcome; latencyMs: number; statusCode?: number };
 type ManualRunEndpointCode = "RUN_IN_PROGRESS" | "RUN_COOLDOWN" | "PROJECT_CONCURRENCY_LIMIT" | "RUN_COORDINATION_UNAVAILABLE" | "INTERNAL_ERROR";
-export type ManualRunState = { pending: boolean; result?: ManualRunResult; error?: string };
+export type ManualRunState = { pending: boolean; result?: ManualRunResult; error?: string; cooldownUntilMs?: number };
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 const manualRunOutcomes = new Set<ManualRunOutcome>([
@@ -78,8 +78,18 @@ export function parseManualRunResult(value: unknown): ManualRunResult | undefine
 }
 
 function endpointMessage(value: unknown): string {
-  const code = value && typeof value === "object" && !Array.isArray(value) ? (value as { error?: { code?: unknown } }).error?.code : undefined;
+  const code = endpointCode(value);
   return typeof code === "string" && code in endpointMessages ? endpointMessages[code as ManualRunEndpointCode] : endpointMessages.INTERNAL_ERROR;
+}
+
+function endpointCode(value: unknown): string | undefined {
+  const code = value && typeof value === "object" && !Array.isArray(value) ? (value as { error?: { code?: unknown } }).error?.code : undefined;
+  return typeof code === "string" ? code : undefined;
+}
+
+function retryAfterSeconds(value: string | null): number | undefined {
+  const seconds = Number(value);
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
 }
 
 export function manualRunOutcomeMessage(outcome: ManualRunOutcome): string {
@@ -118,6 +128,13 @@ export function createManualRunClient(input: {
         if (!response.ok) {
           let body: unknown;
           try { body = await response.json(); } catch { body = undefined; }
+          if (endpointCode(body) === "RUN_COOLDOWN") {
+            const seconds = retryAfterSeconds(response.headers.get("Retry-After"));
+            if (seconds !== undefined) {
+              publish({ pending: false, cooldownUntilMs: Date.now() + (seconds * 1_000) });
+              return;
+            }
+          }
           publish({ pending: false, error: endpointMessage(body) });
           return;
         }

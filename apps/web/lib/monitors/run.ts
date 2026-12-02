@@ -17,7 +17,8 @@ import {
 
 type Admission =
   | { kind: "admitted"; ownerToken: string }
-  | { kind: "in_progress" | "cooldown" | "project_capacity" | "scheduled_capacity" | "expired" | "unavailable" };
+  | { kind: "in_progress" | "project_capacity" | "scheduled_capacity" | "expired" | "unavailable" }
+  | { kind: "cooldown"; cooldownRemainingMs: number };
 type Coordinator = { acquire(identity: MonitorParams): Promise<Admission>; release(input: MonitorParams & { ownerToken: string }): Promise<unknown> };
 type Execute = (input: CheckInput, signal?: AbortSignal) => Promise<CheckResult>;
 
@@ -32,7 +33,11 @@ const supportedMethods = new Set<MonitorRecord["method"]>(["GET", "HEAD", "POST"
 
 function admissionFailure(admission: Exclude<Admission, { kind: "admitted" }>): Response {
   if (admission.kind === "in_progress") return apiFailure("RUN_IN_PROGRESS", "A run is already in progress", 409);
-  if (admission.kind === "cooldown") return apiFailure("RUN_COOLDOWN", "Monitor is cooling down", 429);
+  if (admission.kind === "cooldown") {
+    const response = apiFailure("RUN_COOLDOWN", "Monitor is cooling down", 429);
+    response.headers.set("Retry-After", String(Math.ceil(admission.cooldownRemainingMs / 1_000)));
+    return response;
+  }
   if (admission.kind === "project_capacity") return apiFailure("PROJECT_CONCURRENCY_LIMIT", "Project run capacity reached", 429);
   return apiFailure("RUN_COORDINATION_UNAVAILABLE", "Run coordination is unavailable", 503);
 }

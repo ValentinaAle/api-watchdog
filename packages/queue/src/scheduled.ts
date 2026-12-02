@@ -58,7 +58,8 @@ export function createSchedulerControlQueue(connection: ConnectionOptions) {
 export type SharedAdmissionSource = "MANUAL" | "SCHEDULED";
 export type SharedAdmission =
   | Readonly<{ kind: "admitted"; ownerToken: string }>
-  | Readonly<{ kind: "in_progress" | "cooldown" | "project_capacity" | "scheduled_capacity" | "unavailable" }>;
+  | Readonly<{ kind: "in_progress" | "project_capacity" | "scheduled_capacity" | "unavailable" }>
+  | Readonly<{ kind: "cooldown"; cooldownRemainingMs: number }>;
 export const SHARED_LEASE_TTL_MS = 15_000;
 export const SHARED_PROJECT_CAPACITY = 3;
 export const SHARED_SCHEDULED_CAPACITY = 5;
@@ -86,7 +87,7 @@ if nowMs >= admissionDeadlineMs then return "ADMISSION_EXPIRED" end
 redis.call("ZREMRANGEBYSCORE", KEYS[3], "-inf", nowMs)
 redis.call("ZREMRANGEBYSCORE", KEYS[4], "-inf", nowMs)
 if redis.call("EXISTS", KEYS[1]) == 1 then return "RUN_IN_PROGRESS" end
-if source == "MANUAL" and redis.call("EXISTS", KEYS[2]) == 1 then return "RUN_COOLDOWN" end
+if source == "MANUAL" and redis.call("EXISTS", KEYS[2]) == 1 then return { "RUN_COOLDOWN", redis.call("PTTL", KEYS[2]) } end
 if redis.call("ZCARD", KEYS[3]) >= projectLimit then return "PROJECT_CAPACITY" end
 if source == "SCHEDULED" and redis.call("ZCARD", KEYS[4]) >= scheduledLimit then return "SCHEDULED_CAPACITY" end
 if not redis.call("SET", KEYS[1], token, "NX", "PX", ttl) then return "RUN_IN_PROGRESS" end
@@ -110,7 +111,10 @@ export function createSharedCheckCoordinator(redis: Redis, ownerToken: () => str
       const kind = Array.isArray(reply) ? reply[0] : reply;
       if (kind === "ADMITTED") return { kind: "admitted", ownerToken: token };
       if (kind === "RUN_IN_PROGRESS") return { kind: "in_progress" };
-      if (kind === "RUN_COOLDOWN") return { kind: "cooldown" };
+      if (kind === "RUN_COOLDOWN") {
+        const remaining = Array.isArray(reply) ? Number(reply[1]) : NaN;
+        if (Number.isSafeInteger(remaining) && remaining > 0) return { kind: "cooldown", cooldownRemainingMs: remaining };
+      }
       if (kind === "PROJECT_CAPACITY") return { kind: "project_capacity" };
       if (kind === "SCHEDULED_CAPACITY") return { kind: "scheduled_capacity" };
     } catch { /* fail closed */ }

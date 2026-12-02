@@ -49,8 +49,9 @@ export function AppShell({ children, projectId }: AppShellProps) {
         </nav>
       </aside>
       <div className="app-shell__workspace">
-        <header className="app-shell__topbar">
-          {projectId ? "Dashboard del proyecto" : "Contexto del proyecto no disponible"}<SignOutButton />
+        <header className="app-shell__topbar flex flex-wrap items-center justify-between gap-3">
+          <span>{projectId ? "Dashboard del proyecto" : "Contexto del proyecto no disponible"}</span>
+          <SignOutButton />
         </header>
         <main className="app-shell__content" id="main-content" tabIndex={-1}>
           {children}
