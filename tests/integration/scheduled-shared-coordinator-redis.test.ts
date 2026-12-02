@@ -53,4 +53,17 @@ describeRedis("scheduled shared coordinator (real Redis/Lua)", () => {
     expect((await coordinator.acquire(project, monitor, "SCHEDULED", 0)).kind).toBe("unavailable");
     expect((await coordinator.acquire(project, monitor, "SCHEDULED")).kind).toBe("admitted");
   });
+
+  it("returns the Redis TTL for a manual cooldown after its lease is released", async () => {
+    const project = id("project"); const monitor = id("monitor");
+    const admission = await coordinator.acquire(project, monitor, "MANUAL");
+    if (admission.kind !== "admitted") throw new Error("expected manual admission");
+    await coordinator.release(project, monitor, "MANUAL", admission.ownerToken);
+
+    const cooldown = await coordinator.acquire(project, monitor, "MANUAL");
+    expect(cooldown.kind).toBe("cooldown");
+    if (cooldown.kind !== "cooldown") return;
+    expect(cooldown.cooldownRemainingMs).toBeGreaterThan(0);
+    expect(cooldown.cooldownRemainingMs).toBeLessThanOrEqual(30_000);
+  });
 });

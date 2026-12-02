@@ -87,4 +87,12 @@ describe("manual run handler", () => {
     const response = await failed.handler.POST(new Request("http://x/api", { method: "POST" }), params);
     expect(response.status).toBe(500); expect(JSON.stringify(await response.json())).not.toMatch(/secret|token|redis/); expect(failed.coordinator.release).toHaveBeenCalledTimes(1);
   });
+  it("returns the Redis-reported cooldown duration without starting a check", async () => {
+    const { handler, execute } = setup({ coordinator: { acquire: vi.fn(async () => ({ kind: "cooldown" as const, cooldownRemainingMs: 17_001 })), release: vi.fn() } as never });
+    const response = await handler.POST(new Request("http://x/api", { method: "POST" }), params);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("18");
+    expect(await response.json()).toEqual({ error: { code: "RUN_COOLDOWN", message: "Monitor is cooling down" } });
+    expect(execute).not.toHaveBeenCalled();
+  });
 });

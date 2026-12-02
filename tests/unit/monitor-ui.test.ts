@@ -111,6 +111,22 @@ describe("monitor UI route and display helpers", () => {
     expect(states.at(-1)).toMatchObject({ pending: false, result: { outcome: "timeout" } });
   });
 
+  it("uses the server-provided cooldown duration instead of treating it as an error", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-02T00:00:00Z"));
+    const states: Array<{ pending: boolean; cooldownUntilMs?: number; error?: string }> = [];
+    const client = createManualRunClient({
+      projectId: "project",
+      monitorId: "monitor",
+      fetcher: vi.fn(async () => new Response(JSON.stringify({ error: { code: "RUN_COOLDOWN", message: "ignored" } }), { status: 429, headers: { "Retry-After": "17" } })),
+      onStateChange: (state) => states.push(state),
+    });
+
+    await client.run();
+    expect(states.at(-1)).toEqual({ pending: false, cooldownUntilMs: Date.now() + 17_000 });
+    expect(JSON.stringify(states.at(-1))).not.toContain("ignored");
+  });
+
   it("reports a network failure without retaining an internal exception", async () => {
     const states: Array<{ pending: boolean; error?: string }> = [];
     const client = createManualRunClient({

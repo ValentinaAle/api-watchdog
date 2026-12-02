@@ -30,6 +30,7 @@ export function MonitorDetail({ projectId: suppliedProjectId, monitorId }: { pro
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [runState, setRunState] = useState<ManualRunState>({ pending: false });
+  const [now, setNow] = useState(() => Date.now());
   const runClientRef = useRef<ReturnType<typeof createManualRunClient> | null>(null);
   const base = projectMonitorsPath(projectId);
 
@@ -66,6 +67,18 @@ export function MonitorDetail({ projectId: suppliedProjectId, monitorId }: { pro
       if (runClientRef.current === client) runClientRef.current = null;
     };
   }, [projectId, monitorId]);
+
+  const cooldownRemainingSeconds = runState.cooldownUntilMs === undefined ? 0 : Math.max(0, Math.ceil((runState.cooldownUntilMs - now) / 1_000));
+  const coolingDown = cooldownRemainingSeconds > 0;
+
+  useEffect(() => {
+    if (!coolingDown) {
+      if (runState.cooldownUntilMs !== undefined) setRunState((state) => ({ ...state, cooldownUntilMs: undefined }));
+      return;
+    }
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [coolingDown, runState.cooldownUntilMs]);
 
   async function changeStatus() {
     if (!monitor) return;
@@ -116,9 +129,10 @@ export function MonitorDetail({ projectId: suppliedProjectId, monitorId }: { pro
     {loading ? <div role="status" className="rounded-xl border border-slate-700 bg-slate-900/70 p-5 text-slate-300">Loading monitor…</div> : null}
     {!loading && error && !monitor ? <section role="alert" className="rounded-2xl border border-slate-700 bg-slate-900/70 p-6"><h1 className="text-xl font-semibold text-slate-50">Monitor unavailable</h1><p className="mt-2 text-sm text-slate-300">{error}</p><div className="mt-5 flex gap-3"><button onClick={() => void load()} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800">Try again</button><a className="rounded-lg px-4 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-200/10" href={base}>Back to monitors</a></div></section> : null}
     {monitor ? <>
-      <section className="rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-300/10 to-slate-900/80 p-5 sm:p-8"><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="font-mono text-xs uppercase tracking-[0.18em] text-cyan-200">MONITOR STATUS</p><h1 className="mt-3 break-words text-3xl font-semibold text-slate-50">{monitor.name}</h1></div><span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${monitor.status === "active" ? "bg-emerald-400/10 text-emerald-200" : "bg-slate-500/20 text-slate-300"}`}><span aria-hidden="true" className={`h-2 w-2 rounded-full ${monitor.status === "active" ? "bg-emerald-300" : "bg-slate-400"}`} />{monitor.status}</span></div><p className="mt-5 break-all font-mono text-sm leading-6 text-slate-300">{monitor.method} <span className="text-cyan-100">{monitor.url}</span></p><div className="mt-6 flex flex-col gap-3 sm:flex-row"><button onClick={() => void runClientRef.current?.run()} disabled={runState.pending} aria-describedby="run-now-status" className="min-h-11 rounded-lg border border-emerald-300/50 px-5 py-3 text-sm font-bold text-emerald-100 hover:bg-emerald-300/10 disabled:cursor-wait disabled:opacity-60">{runState.pending ? "Running…" : "Run Now"}</button><button onClick={() => void changeStatus()} disabled={busy} className="min-h-11 rounded-lg bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-60">{busy ? "Saving…" : monitor.status === "active" ? "Pause monitor" : "Resume monitor"}</button><button onClick={() => setConfirmDelete(true)} disabled={busy} className="min-h-11 rounded-lg border border-rose-300/40 px-5 py-3 text-sm font-semibold text-rose-200 hover:bg-rose-300/10 disabled:opacity-60">Delete</button></div></section>
+      <section className="rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-300/10 to-slate-900/80 p-5 sm:p-8"><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="font-mono text-xs uppercase tracking-[0.18em] text-cyan-200">MONITOR STATUS</p><h1 className="mt-3 break-words text-3xl font-semibold text-slate-50">{monitor.name}</h1></div><span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${monitor.status === "active" ? "bg-emerald-400/10 text-emerald-200" : "bg-slate-500/20 text-slate-300"}`}><span aria-hidden="true" className={`h-2 w-2 rounded-full ${monitor.status === "active" ? "bg-emerald-300" : "bg-slate-400"}`} />{monitor.status}</span></div><p className="mt-5 break-all font-mono text-sm leading-6 text-slate-300">{monitor.method} <span className="text-cyan-100">{monitor.url}</span></p><div className="mt-6 flex flex-col gap-3 sm:flex-row"><button onClick={() => void runClientRef.current?.run()} disabled={runState.pending || coolingDown} aria-describedby="run-now-status" className="min-h-11 rounded-lg border border-emerald-300/50 px-5 py-3 text-sm font-bold text-emerald-100 hover:bg-emerald-300/10 disabled:cursor-not-allowed disabled:opacity-60">{runState.pending ? "Running…" : coolingDown ? `Run again in ${cooldownRemainingSeconds}s` : "Run Now"}</button><button onClick={() => void changeStatus()} disabled={busy} className="min-h-11 rounded-lg bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-60">{busy ? "Saving…" : monitor.status === "active" ? "Pause monitor" : "Resume monitor"}</button><button onClick={() => setConfirmDelete(true)} disabled={busy} className="min-h-11 rounded-lg border border-rose-300/40 px-5 py-3 text-sm font-semibold text-rose-200 hover:bg-rose-300/10 disabled:opacity-60">Delete</button></div></section>
       <section id="run-now-status" className="mt-4" aria-live="polite" aria-atomic="true">
         {runState.pending ? <p role="status" className="rounded-lg border border-cyan-300/20 bg-cyan-300/5 p-3 text-sm text-cyan-100">Running this monitor now…</p> : null}
+        {coolingDown ? <p role="status" className="rounded-lg border border-cyan-300/20 bg-cyan-300/5 p-3 text-sm text-cyan-100">Run Now is available again in {cooldownRemainingSeconds} second{cooldownRemainingSeconds === 1 ? "" : "s"}.</p> : null}
         {runState.result ? <div role="status" className={`rounded-lg border p-3 text-sm ${runState.result.outcome === "success" ? "border-emerald-300/20 bg-emerald-300/5 text-emerald-100" : "border-amber-300/20 bg-amber-300/5 text-amber-100"}`}><p className="font-semibold">{manualRunOutcomeMessage(runState.result.outcome)}</p><p className="mt-1 text-xs">{runState.result.latencyMs.toLocaleString()} ms{runState.result.statusCode ? ` · HTTP ${runState.result.statusCode}` : ""}</p></div> : null}
         {runState.error ? <p role="alert" className="rounded-lg border border-rose-300/30 bg-rose-950/30 p-3 text-sm text-rose-100">{runState.error}</p> : null}
       </section>
