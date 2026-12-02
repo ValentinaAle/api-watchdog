@@ -30,4 +30,4 @@ export function createQueue(connection: ConnectionOptions) {
   return new Queue(QUEUE_NAME, { connection });
 }
 
-export * from "./scheduled.js";
+export * from "./scheduled.ts";

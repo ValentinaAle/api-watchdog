@@ -2,7 +2,7 @@ import { UnrecoverableError, Worker, type Job } from "bullmq";
 import { promises as dns } from "node:dns";
 import { createNativeHttpTransport, executeCheck, type CheckResult } from "@api-watchdog/check-engine";
 import { claimAlertTransition, findCheckResultByExecutionId, getMonitorById, persistCheckResult } from "@api-watchdog/database";
-import { sendAlert } from "./alerts.js";
+import { sendAlert } from "./alerts.ts";
 import { createProductionSharedCheckCoordinator, createRedisConnection } from "@api-watchdog/queue";
 import { SCHEDULED_CHECK_JOB, QUEUE_NAME, type ScheduledCheckJob } from "@api-watchdog/shared";
 import { validateEnvironment } from "@api-watchdog/validation";

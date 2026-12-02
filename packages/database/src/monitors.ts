@@ -1,5 +1,5 @@
 import type { HttpMethod, Monitor, MonitorStatus, Prisma } from "@prisma/client";
-import { prisma } from "./index.js";
+import { prisma } from "./index.ts";
 
 export type MonitorInput = {
   projectId: string;

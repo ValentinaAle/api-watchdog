@@ -102,7 +102,7 @@ if redis.call("GET", KEYS[1]) == token then
 end
 return "RELEASED"`;
 
-export function createSharedCheckCoordinator(redis: Redis, ownerToken: () => string = crypto.randomUUID) {
+export function createSharedCheckCoordinator(redis: Redis, ownerToken: () => string = () => crypto.randomUUID()) {
   const acquire = async (projectId: string, monitorId: string, source: SharedAdmissionSource, admissionDeadlineMs = Number.MAX_SAFE_INTEGER): Promise<SharedAdmission> => {
     const token = ownerToken();
     try {

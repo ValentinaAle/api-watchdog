@@ -1,5 +1,5 @@
 import type { CheckOutcome, CheckResult, MonitorStatus } from "@prisma/client";
-import { prisma } from "./index.js";
+import { prisma } from "./index.ts";
 
 export type PublicCheckResult = Readonly<{ id: string; source: "manual" | "scheduled"; outcome: Lowercase<CheckOutcome>; statusCode: number | null; latencyMs: number; finishedAt: Date }>;
 export type Uptime = Readonly<{ total: number; successful: number; percent: number | null }>;
