@@ -24,6 +24,7 @@ export type MonitorRecord = {
   timeoutMs: number;
   expectedStatus: number;
   status: MonitorStatus;
+  notificationsEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -39,6 +40,7 @@ export type MonitorRepository = {
     timeoutMs: number;
     expectedStatus: number;
     status: MonitorStatus;
+    notificationsEnabled?: boolean;
   }): Promise<MonitorRecord>;
   list(projectId: string): Promise<MonitorRecord[]>;
   get(projectId: string, monitorId: string): Promise<MonitorRecord | null>;
@@ -50,6 +52,7 @@ export type MonitorRepository = {
     timeoutMs: number;
     expectedStatus: number;
     status: MonitorStatus;
+    notificationsEnabled: boolean;
   }>): Promise<MonitorRecord | null>;
   delete(projectId: string, monitorId: string): Promise<boolean>;
 };
@@ -138,6 +141,7 @@ export function serializeMonitor(monitor: MonitorRecord) {
     timeoutMs: monitor.timeoutMs,
     expectedStatus: monitor.expectedStatus,
     status: monitor.status.toLowerCase(),
+    notificationsEnabled: monitor.notificationsEnabled,
     createdAt: monitor.createdAt.toISOString(),
     updatedAt: monitor.updatedAt.toISOString(),
   };

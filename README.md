@@ -47,3 +47,6 @@ docker compose down
 ## Security note
 
 This foundation does not run user-supplied HTTP requests. Before monitors are implemented, the SSRF-safe transport design must be reviewed and tested.
+
+## Production
+Copy `.env.example` to `.env.production`, set a long unique `NEXTAUTH_SECRET`, database credentials, and SMTP values. Build and start the isolated production stack with `docker compose -f docker-compose.production.yml up -d --build`. The app runs migrations before start; scheduler and worker start only with `SCHEDULED_MONITOR_EXECUTION_ENABLED=true`. Back up PostgreSQL and Redis volumes before upgrades.

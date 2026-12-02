@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { ProjectIdProvider } from "../projects/project-context";
 import { projectDashboardPath, projectMonitorsPath } from "../../lib/projects/paths";
+import { SignOutButton } from "../auth/sign-out-button";
 
 type AppShellProps = {
   children: ReactNode;
@@ -49,7 +50,7 @@ export function AppShell({ children, projectId }: AppShellProps) {
       </aside>
       <div className="app-shell__workspace">
         <header className="app-shell__topbar">
-          {projectId ? "Dashboard del proyecto" : "Contexto del proyecto no disponible"}
+          {projectId ? "Dashboard del proyecto" : "Contexto del proyecto no disponible"}<SignOutButton />
         </header>
         <main className="app-shell__content" id="main-content" tabIndex={-1}>
           {children}

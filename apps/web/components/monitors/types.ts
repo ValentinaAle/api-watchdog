@@ -8,6 +8,7 @@ export type Monitor = {
   timeoutMs: number;
   expectedStatus: number;
   status: "active" | "paused";
+  notificationsEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 };

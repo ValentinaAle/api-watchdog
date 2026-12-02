@@ -1,7 +1,8 @@
 import "server-only";
 
 import { createNativeHttpTransport, executeCheck, type CheckInput, type CheckResult } from "@api-watchdog/check-engine";
-import { persistCheckResult } from "@api-watchdog/database";
+import { claimAlertTransition, persistCheckResult } from "@api-watchdog/database";
+import { sendAlert } from "../alerts";
 import { createProductionSharedCheckCoordinator } from "@api-watchdog/queue";
 import {
   apiFailure,
@@ -118,6 +119,9 @@ export function createManualRunHandlers(options: ManualRunOptions = {}) {
         finishedAt: new Date(),
       });
       if (persisted.kind === "monitor_missing" || persisted.kind === "conflict" || persisted.kind === "identity_conflict") return apiFailure("RUN_RESULT_PERSISTENCE_UNAVAILABLE", "Run result persistence is unavailable", 503);
+      if (persisted.kind === "created") {
+        try { await sendAlert(await claimAlertTransition(monitor.id, persisted.result.outcome)); } catch { /* alert delivery never changes a check result */ }
+      }
       return apiJson({ data: result }, 200, noStore);
     } catch {
       return apiFailure("INTERNAL_ERROR", "An unexpected error occurred", 500);

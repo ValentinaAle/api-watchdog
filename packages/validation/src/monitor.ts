@@ -378,6 +378,7 @@ const monitorConfigurationShape = {
   intervalSeconds: z.number().int().min(30).max(86_400),
   timeoutMs: z.number().int().min(1_000).max(60_000),
   expectedStatus: z.number().int().min(100).max(599),
+  notificationsEnabled: z.boolean().optional(),
 };
 
 export const monitorCreateSchema = z.object({
