@@ -10,3 +10,6 @@ export * from "./monitors.js";
 
 export * from "./check-results.js";
 export * from "./analytics.js";
+
+export * from "./users.js";
+export * from "./alerts.js";

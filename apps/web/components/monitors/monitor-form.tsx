@@ -7,8 +7,8 @@ import { useProjectId } from "../projects/project-context";
 import { monitorApiPath, readApiError, type Monitor } from "./types";
 
 type Props = { projectId?: string; monitorId?: string };
-type FormValues = { name: string; url: string; method: Monitor["method"]; intervalSeconds: string; timeoutMs: string; expectedStatus: string; status: Monitor["status"] };
-const initial: FormValues = { name: "", url: "", method: "GET", intervalSeconds: "60", timeoutMs: "5000", expectedStatus: "200", status: "active" };
+type FormValues = { name: string; url: string; method: Monitor["method"]; intervalSeconds: string; timeoutMs: string; expectedStatus: string; status: Monitor["status"]; notificationsEnabled: boolean };
+const initial: FormValues = { name: "", url: "", method: "GET", intervalSeconds: "60", timeoutMs: "5000", expectedStatus: "200", status: "active", notificationsEnabled: true };
 const methods: Monitor["method"][] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -41,7 +41,7 @@ export function MonitorForm({ projectId: suppliedProjectId, monitorId }: Props) 
         return;
       }
       const { data } = await response.json() as { data: Monitor };
-      if (current) setValues({ name: data.name, url: data.url, method: data.method, intervalSeconds: String(data.intervalSeconds), timeoutMs: String(data.timeoutMs), expectedStatus: String(data.expectedStatus), status: data.status });
+      if (current) setValues({ name: data.name, url: data.url, method: data.method, intervalSeconds: String(data.intervalSeconds), timeoutMs: String(data.timeoutMs), expectedStatus: String(data.expectedStatus), status: data.status, notificationsEnabled: data.notificationsEnabled });
     }).catch(() => { if (current) setError("We could not reach the monitor service. Try again."); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [projectId, monitorId]);
@@ -63,6 +63,7 @@ export function MonitorForm({ projectId: suppliedProjectId, monitorId }: Props) 
       intervalSeconds: Number(values.intervalSeconds),
       timeoutMs: Number(values.timeoutMs),
       expectedStatus: Number(values.expectedStatus),
+      notificationsEnabled: values.notificationsEnabled,
       ...(!editing ? { status: values.status } : {}),
     };
     try {
@@ -107,6 +108,7 @@ export function MonitorForm({ projectId: suppliedProjectId, monitorId }: Props) 
         <Field label="Interval (seconds)" hint="30–86,400 seconds"><input className={inputClass} type="number" min={30} max={86400} step={1} required value={values.intervalSeconds} onChange={(event) => update("intervalSeconds", event.target.value)} aria-invalid={Boolean(fieldErrors.intervalSeconds)} />{fieldErrors.intervalSeconds ? <span className="mt-1 block text-sm text-rose-300">{fieldErrors.intervalSeconds}</span> : null}</Field>
         <Field label="Timeout (milliseconds)" hint="1,000–60,000 ms"><input className={inputClass} type="number" min={1000} max={60000} step={1} required value={values.timeoutMs} onChange={(event) => update("timeoutMs", event.target.value)} aria-invalid={Boolean(fieldErrors.timeoutMs)} />{fieldErrors.timeoutMs ? <span className="mt-1 block text-sm text-rose-300">{fieldErrors.timeoutMs}</span> : null}</Field>
       </div></section>
+      <label className="flex items-center gap-3 rounded-xl border border-slate-700/80 bg-slate-900/70 p-5 text-sm text-slate-200"><input type="checkbox" checked={values.notificationsEnabled} onChange={(event) => update("notificationsEnabled", event.target.checked)} /> Email me when this monitor fails or recovers.</label>
       {!editing ? <section className="rounded-2xl border border-slate-700/80 bg-slate-900/70 p-5 sm:p-7"><h2 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Initial status</h2><Field label="Monitor status"><select className={inputClass} value={values.status} onChange={(event) => update("status", event.target.value as Monitor["status"])}><option value="active">Active</option><option value="paused">Paused</option></select></Field></section> : <p className="rounded-xl border border-slate-700/60 bg-slate-900/40 p-4 text-sm leading-6 text-slate-400">Status is managed separately from configuration. Use the pause or resume action from monitor details.</p>}
       {error ? <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-950/30 p-4 text-sm text-rose-200">{error}</p> : null}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><a className="inline-flex min-h-12 items-center justify-center rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 hover:bg-slate-800" href={projectMonitorsPath(projectId)}>Cancel</a><button disabled={saving} className="min-h-12 rounded-lg bg-cyan-300 px-6 py-3 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:cursor-wait disabled:opacity-60" type="submit">{saving ? "Saving…" : editing ? "Save changes" : "Create monitor"}</button></div>

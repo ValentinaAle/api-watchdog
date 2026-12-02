@@ -9,19 +9,24 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@api-watchdog/check-engine": "workspace:*",
     "@api-watchdog/database": "workspace:*",
     "@api-watchdog/queue": "workspace:*",
     "@api-watchdog/validation": "workspace:*",
+    "bcryptjs": "^3.0.3",
     "next": "^16.1.1",
+    "next-auth": "^4.24.15",
+    "nodemailer": "^10.6.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "server-only": "^0.0.1",
-    "@api-watchdog/check-engine": "workspace:*"
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.18",
+    "@types/bcryptjs": "^3.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
-    "@tailwindcss/postcss": "^4.1.18",
     "tailwindcss": "^4.1.18"
   }
 }

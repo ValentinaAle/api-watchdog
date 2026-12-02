@@ -10,6 +10,7 @@ export type MonitorInput = {
   timeoutMs: number;
   expectedStatus: number;
   status: MonitorStatus;
+  notificationsEnabled?: boolean;
 };
 
 export type MonitorUpdate = Partial<Omit<MonitorInput, "projectId">>;

@@ -9,11 +9,12 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@api-watchdog/check-engine": "workspace:*",
+    "@api-watchdog/database": "workspace:*",
     "@api-watchdog/queue": "workspace:*",
     "@api-watchdog/shared": "workspace:*",
     "@api-watchdog/validation": "workspace:*",
     "bullmq": "^5.66.0",
-    "@api-watchdog/check-engine": "workspace:*",
-    "@api-watchdog/database": "workspace:*"
+    "nodemailer": "^10.6.2"
   }
 }

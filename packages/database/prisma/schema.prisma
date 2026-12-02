@@ -16,17 +16,14 @@ enum HttpMethod {
   DELETE
   OPTIONS
 }
-
 enum MonitorStatus {
   ACTIVE
   PAUSED
 }
-
 enum CheckResultSource {
   MANUAL
   SCHEDULED
 }
-
 enum CheckOutcome {
   SUCCESS
   UNEXPECTED_STATUS
@@ -37,31 +34,44 @@ enum CheckOutcome {
   RESPONSE_LIMIT
 }
 
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique @db.VarChar(320)
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  projects     Project[]
+}
+
 model Project {
   id        String   @id @default(cuid())
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  monitors  Monitor[]
 
-  monitors Monitor[]
+  @@index([ownerId, createdAt])
 }
 
 model Monitor {
-  id              String        @id @default(cuid())
-  projectId       String
-  project         Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  name            String        @db.VarChar(100)
-  url             String
-  method          HttpMethod
-  intervalSeconds Int
-  timeoutMs       Int
-  expectedStatus  Int
-  status          MonitorStatus
-  scheduleVersion Int           @default(1)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-
-  checkResults CheckResult[]
+  id                    String        @id @default(cuid())
+  projectId             String
+  project               Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  name                  String        @db.VarChar(100)
+  url                   String
+  method                HttpMethod
+  intervalSeconds       Int
+  timeoutMs             Int
+  expectedStatus        Int
+  status                MonitorStatus
+  notificationsEnabled  Boolean       @default(true)
+  lastAlertWasFailure   Boolean?
+  scheduleVersion       Int           @default(1)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  checkResults          CheckResult[]
 
   @@index([projectId, createdAt, id])
   @@index([status, id])

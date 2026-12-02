@@ -1,7 +1,8 @@
 import { UnrecoverableError, Worker, type Job } from "bullmq";
 import { promises as dns } from "node:dns";
 import { createNativeHttpTransport, executeCheck, type CheckResult } from "@api-watchdog/check-engine";
-import { findCheckResultByExecutionId, getMonitorById, persistCheckResult } from "@api-watchdog/database";
+import { claimAlertTransition, findCheckResultByExecutionId, getMonitorById, persistCheckResult } from "@api-watchdog/database";
+import { sendAlert } from "./alerts.js";
 import { createProductionSharedCheckCoordinator, createRedisConnection } from "@api-watchdog/queue";
 import { SCHEDULED_CHECK_JOB, QUEUE_NAME, type ScheduledCheckJob } from "@api-watchdog/shared";
 import { validateEnvironment } from "@api-watchdog/validation";
@@ -48,7 +49,10 @@ export function createScheduledProcessor(dependencies: Readonly<{
       const startedAt = new Date();
       const result = await check({ url: current.url, method: current.method as "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE", timeoutMs: current.timeoutMs, expectedStatus: current.expectedStatus }, { resolver: { resolve4: dns.resolve4, resolve6: dns.resolve6 }, transport: createNativeHttpTransport() });
       await dependencies.release(current.projectId, current.id, "SCHEDULED", admission.ownerToken);
-      await persistWithRetry({ monitorId: current.id, executionId: id, source: "SCHEDULED", outcome: outcome(result), statusCode: result.statusCode ?? null, latencyMs: result.latencyMs, errorCode: result.outcome === "success" ? null : result.outcome.toUpperCase(), startedAt, finishedAt: new Date() });
+      const persisted = await persistWithRetry({ monitorId: current.id, executionId: id, source: "SCHEDULED", outcome: outcome(result), statusCode: result.statusCode ?? null, latencyMs: result.latencyMs, errorCode: result.outcome === "success" ? null : result.outcome.toUpperCase(), startedAt, finishedAt: new Date() });
+      if (persisted.kind === "created") {
+        try { await sendAlert(await claimAlertTransition(current.id, persisted.result.outcome)); } catch (error) { console.error("Monitor alert delivery failed", { name: error instanceof Error ? error.name : "Error" }); }
+      }
     } catch (error) {
       try { await dependencies.release(admittedMonitor.projectId, admittedMonitor.id, "SCHEDULED", admission.ownerToken); } catch { /* TTL bounds cleanup */ }
       if (error instanceof UnrecoverableError) throw error;
