@@ -9,6 +9,7 @@ import {
   monitorApiPath,
   parseManualRunResult,
 } from "../../apps/web/components/monitors/types";
+import { operationalState, telemetryBuckets } from "../../apps/web/components/monitors/telemetry";
 
 describe("monitor UI route and display helpers", () => {
   it("keeps every route explicitly scoped to the supplied project ID", () => {
@@ -139,5 +140,21 @@ describe("monitor UI route and display helpers", () => {
     await client.run();
     expect(states.at(-1)).toEqual({ pending: false, error: "The monitor service could not be reached." });
     expect(JSON.stringify(states.at(-1))).not.toMatch(/secret|token/);
+  });
+});
+
+
+describe("observability presentation helpers", () => {
+  it("keeps operational status distinct from scheduling state", () => {
+    expect(operationalState("active", { id: "1", source: "scheduled", outcome: "success", statusCode: 200, latencyMs: 42, finishedAt: "2026-12-09T00:00:00.000Z" })).toBe("Operational");
+    expect(operationalState("active", { id: "2", source: "scheduled", outcome: "timeout", statusCode: null, latencyMs: 10000, finishedAt: "2026-12-09T00:00:00.000Z" })).toBe("Down");
+    expect(operationalState("paused", undefined)).toBe("Paused");
+  });
+
+  it("groups only recorded seven-day telemetry without inventing missing points", () => {
+    const now = new Date("2026-12-09T12:00:00.000Z").getTime();
+    const result = (id: string, outcome: "success" | "timeout", latencyMs: number, finishedAt: string) => ({ id, source: "scheduled" as const, outcome, statusCode: outcome === "success" ? 200 : null, latencyMs, finishedAt });
+    const buckets = telemetryBuckets([{ monitorId: "monitor", current: null, lastCheckedAt: null, uptime24h: { total: 0, successful: 0, percent: null }, uptime7d: { total: 0, successful: 0, percent: null }, averageLatencyMs: null, results: [result("1", "success", 80, "2026-12-08T12:00:00.000Z"), result("2", "timeout", 120, "2026-12-09T11:00:00.000Z")] }], 2, now);
+    expect(buckets).toEqual([{ checks: 0, successRate: null, averageLatencyMs: null }, { checks: 2, successRate: 50, averageLatencyMs: 100 }]);
   });
 });
