@@ -93,7 +93,7 @@ body { margin: 0; min-width: 320px; background: radial-gradient(circle at 78% -1
 .monitor-list__subtitle { margin: .55rem 0 0; color: var(--shell-muted); font-size: .86rem; }
 .monitor-list__create { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.7rem; padding: .65rem .9rem; border-radius: .6rem; background: var(--shell-accent-bright); color: #06202a; font-size: .82rem; font-weight: 800; text-decoration: none; box-shadow: 0 10px 24px rgb(0 212 232 / 18%); }
 .monitor-list__create:hover { background: #a0edf6; }
-.monitor-list__table { min-width: 1120px; border: 1px solid var(--shell-line); border-radius: .8rem; overflow: hidden; background: linear-gradient(150deg, rgb(25 35 49 / 98%), rgb(14 21 32 / 98%)); box-shadow: 0 20px 48px rgb(0 0 0 / 20%); }
+.monitor-list__table { min-width: 1000px; border: 1px solid var(--shell-line); border-radius: .8rem; overflow: hidden; background: linear-gradient(150deg, rgb(25 35 49 / 98%), rgb(14 21 32 / 98%)); box-shadow: 0 20px 48px rgb(0 0 0 / 20%); }
 .monitor-list__table-wrap { border-radius: .8rem; }
 .monitor-list__table tbody th { max-width: 15rem; }
 .monitor-list__endpoint { max-width: 18rem; overflow: hidden; color: #8fa3b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-overflow: ellipsis; }
