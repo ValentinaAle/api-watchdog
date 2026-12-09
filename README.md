@@ -32,12 +32,6 @@ The same live telemetry layout remains usable on a mobile viewport.
 
 ![Mobile monitoring dashboard](docs/screenshots/dashboard-mobile-demo.png)
 
-### Monitor inventory
-
-The monitor inventory presents endpoint configuration, operational health, schedule state, cadence, and latest latency in a compact table.
-
-![Monitor inventory](docs/screenshots/monitors-demo.png)
-
 ## Architecture
 
 ```mermaid
