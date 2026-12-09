@@ -114,3 +114,5 @@ body { margin: 0; min-width: 320px; background: radial-gradient(circle at 78% -1
 
 @media (max-width: 950px) { .dashboard__charts { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) { .app-shell__nav-link { gap: .35rem; } .dashboard__table-card .dashboard__card-heading { padding: 1rem; } .monitor-list__header { align-items: flex-start; } .monitor-list__create { flex: 0 0 auto; } }
+
+.demo-data-badge { position: fixed; z-index: 60; right: 1rem; bottom: 1rem; padding: .38rem .62rem; border: 1px solid rgb(114 229 242 / 35%); border-radius: 999px; background: rgb(9 18 28 / 88%); box-shadow: 0 8px 24px rgb(0 0 0 / 22%); color: #72e5f2; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
